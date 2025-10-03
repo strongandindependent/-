@@ -1,0 +1,165 @@
+Option Compare Database
+Option Explicit
+
+Sub Zadacha1_ByFaculties()
+    Dim dbs As DAO.Database
+    Dim rs As DAO.Recordset
+    Dim dictSum As Object, dictCnt As Object
+    Dim dictOldAvg As Object, dictNewAvg As Object
+    Dim fac As Variant
+    
+    Set dbs = CurrentDb
+    Set rs = dbs.OpenRecordset("Студент", dbOpenDynaset)
+    
+
+    Set dictSum = CreateObject("Scripting.Dictionary")
+    Set dictCnt = CreateObject("Scripting.Dictionary")
+    
+    rs.MoveFirst
+    Do While Not rs.EOF
+        fac = rs!Факультет
+        If Not dictSum.Exists(fac) Then
+            dictSum(fac) = 0
+            dictCnt(fac) = 0
+        End If
+        dictSum(fac) = dictSum(fac) + Nz(rs!Стипендия, 0)
+        dictCnt(fac) = dictCnt(fac) + 1
+        rs.MoveNext
+    Loop
+    
+    Set dictOldAvg = CreateObject("Scripting.Dictionary")
+    For Each fac In dictSum.Keys
+        dictOldAvg(fac) = dictSum(fac) / dictCnt(fac)
+    Next fac
+    
+
+    rs.MoveFirst
+    Do While Not rs.EOF
+        fac = rs!Факультет
+        rs.Edit
+        If Nz(rs!Стипендия, 0) = 0 Then
+            rs!Стипендия = 2000
+        ElseIf rs!Стипендия < dictOldAvg(fac) Then
+            rs!Стипендия = rs!Стипендия * 2
+        End If
+        rs.Update
+        rs.MoveNext
+    Loop
+    
+    Set dictSum = CreateObject("Scripting.Dictionary")
+    Set dictCnt = CreateObject("Scripting.Dictionary")
+    
+    rs.MoveFirst
+    Do While Not rs.EOF
+        fac = rs!Факультет
+        If Not dictSum.Exists(fac) Then
+            dictSum(fac) = 0
+            dictCnt(fac) = 0
+        End If
+        dictSum(fac) = dictSum(fac) + Nz(rs!Стипендия, 0)
+        dictCnt(fac) = dictCnt(fac) + 1
+        rs.MoveNext
+    Loop
+    
+    Set dictNewAvg = CreateObject("Scripting.Dictionary")
+    For Each fac In dictSum.Keys
+        dictNewAvg(fac) = dictSum(fac) / dictCnt(fac)
+    Next fac
+    
+    
+    On Error Resume Next
+    dbs.TableDefs.Delete "Сводная"
+    On Error GoTo 0
+    
+    Dim tdf As DAO.TableDef
+    Set tdf = dbs.CreateTableDef("Сводная")
+    tdf.Fields.Append tdf.CreateField("КодФакультета", dbLong)
+    tdf.Fields.Append tdf.CreateField("ПрежняяСуммаСтипендии", dbDouble)
+    tdf.Fields.Append tdf.CreateField("НоваяСуммаСтипендии", dbDouble)
+    dbs.TableDefs.Append tdf
+    
+    Dim rsNew As DAO.Recordset
+    Set rsNew = dbs.OpenRecordset("Сводная", dbOpenDynaset)
+    
+    For Each fac In dictOldAvg.Keys
+        rsNew.AddNew
+        rsNew!КодФакультета = fac
+        rsNew!ПрежняяСуммаСтипендии = dictOldAvg(fac)
+        rsNew!НоваяСуммаСтипендии = dictNewAvg(fac)
+        rsNew.Update
+    Next fac
+    
+    MsgBox "Сводная таблица по факультетам создана!"
+End Sub
+
+
+Sub Zadacha2()
+    Dim dbs As DAO.Database
+    Dim rs As DAO.Recordset
+    Static toggle As Boolean
+    
+    Set dbs = CurrentDb
+    Set rs = dbs.OpenRecordset("Студенты", dbOpenDynaset)
+    
+    rs.MoveFirst
+    
+    rs.Edit
+    If toggle = False Then
+        rs!Город = "Новосибирск"
+        rs!НаличиеДетей = True
+        rs!НаличиеСтипендии = True
+        toggle = True
+    Else
+        rs!Город = "Москва"
+        rs!НаличиеДетей = False
+        rs!НаличиеСтипендии = False
+        toggle = False
+    End If
+    rs.Update
+    
+    MsgBox "Задача 2 выполнена!"
+End Sub
+
+
+
+Sub Zadacha3()
+    Dim dbs As DAO.Database
+    Dim rs As DAO.Recordset
+    Dim cntMoscow As Long, cntSpb As Long
+    
+    Set dbs = CurrentDb
+    Set rs = dbs.OpenRecordset("Студенты", dbOpenDynaset)
+    
+    
+    cntMoscow = 0
+    cntSpb = 0
+    
+    rs.MoveFirst
+    Do While Not rs.EOF
+        If rs!Город = "Москва" Then cntMoscow = cntMoscow + 1
+        If rs!Город = "Санкт-Петербург" Then cntSpb = cntSpb + 1
+        rs.MoveNext
+    Loop
+    
+    
+    rs.MoveFirst
+    Do While Not rs.EOF
+        If cntMoscow > cntSpb And rs!Город = "Москва" Then
+            If Nz(rs!Стипендия, 0) > 0 Then
+                rs.Edit
+                rs!Стипендия = rs!Стипендия / 1.1
+                rs.Update
+            End If
+        ElseIf cntMoscow < cntSpb And rs!Город = "Санкт-Петербург" Then
+            If Nz(rs!Стипендия, 0) > 0 Then
+                rs.Edit
+                rs!Стипендия = rs!Стипендия * 2.5
+                rs.Update
+            End If
+        End If
+        rs.MoveNext
+    Loop
+    
+    MsgBox "Задача 3 выполнена!"
+End Sub
+
